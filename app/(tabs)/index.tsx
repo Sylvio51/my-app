@@ -1,98 +1,194 @@
-import { Image } from 'expo-image';
-import { Platform, StyleSheet } from 'react-native';
+import React, { useState, useEffect } from 'react';
+import { StyleSheet, FlatList, TouchableOpacity, Alert } from 'react-native';
+import { router, useFocusEffect } from 'expo-router';
 
-import { HelloWave } from '@/components/hello-wave';
-import ParallaxScrollView from '@/components/parallax-scroll-view';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
-import { Link } from 'expo-router';
+import { IconSymbol } from '@/components/ui/icon-symbol';
+import { Colors } from '@/constants/theme';
+import { useColorScheme } from '@/hooks/use-color-scheme';
+import StorageService, { Obstacle } from '@/services/storage';
 
-export default function HomeScreen() {
+export default function ObstaclesScreen() {
+  const [obstacles, setObstacles] = useState<Obstacle[]>([]);
+  const colorScheme = useColorScheme();
+
+  // Charger les obstacles depuis le stockage local
+  useEffect(() => {
+    loadObstacles();
+  }, []);
+
+  // Recharger les obstacles quand l'écran redevient actif
+  useFocusEffect(
+    React.useCallback(() => {
+      loadObstacles();
+    }, [])
+  );
+
+  const loadObstacles = async () => {
+    try {
+      const storageService = StorageService.getInstance();
+      const obstacles = await storageService.getObstacles();
+      setObstacles(obstacles);
+    } catch (error) {
+      console.error('Erreur lors du chargement des obstacles:', error);
+    }
+  };
+
+  const deleteObstacle = (id: string) => {
+    Alert.alert(
+      'Supprimer l\'obstacle',
+      'Êtes-vous sûr de vouloir supprimer cet obstacle ?',
+      [
+        { text: 'Annuler', style: 'cancel' },
+        {
+          text: 'Supprimer',
+          style: 'destructive',
+          onPress: async () => {
+            try {
+              const storageService = StorageService.getInstance();
+              await storageService.deleteObstacle(id);
+              await loadObstacles(); // Recharger la liste
+            } catch (error) {
+              Alert.alert('Erreur', 'Impossible de supprimer l\'obstacle');
+            }
+          },
+        },
+      ]
+    );
+  };
+
+  const renderObstacle = ({ item }: { item: Obstacle }) => (
+    <ThemedView style={styles.obstacleCard}>
+      <ThemedView style={styles.obstacleHeader}>
+        <ThemedText type="subtitle" style={styles.obstacleTitle}>
+          {item.title}
+        </ThemedText>
+        <TouchableOpacity
+          style={styles.deleteButton}
+          onPress={() => deleteObstacle(item.id)}
+        >
+          <IconSymbol name="trash.fill" size={20} color={Colors[colorScheme ?? 'light'].text} />
+        </TouchableOpacity>
+      </ThemedView>
+      <ThemedText style={styles.obstacleDescription}>
+        {item.description}
+      </ThemedText>
+      {item.latitude && item.longitude && (
+        <ThemedText style={styles.coordinates}>
+          📍 {item.latitude.toFixed(6)}, {item.longitude.toFixed(6)}
+        </ThemedText>
+      )}
+    </ThemedView>
+  );
+
   return (
-    <ParallaxScrollView
-      headerBackgroundColor={{ light: '#A1CEDC', dark: '#1D3D47' }}
-      headerImage={
-        <Image
-          source={require('@/assets/images/partial-react-logo.png')}
-          style={styles.reactLogo}
-        />
-      }>
-      <ThemedView style={styles.titleContainer}>
-        <ThemedText type="title">Welcome!</ThemedText>
-        <HelloWave />
-      </ThemedView>
-      <ThemedView style={styles.stepContainer}>
-        <ThemedText type="subtitle">Step 1: Try it</ThemedText>
-        <ThemedText>
-          Edit <ThemedText type="defaultSemiBold">app/(tabs)/index.tsx</ThemedText> to see changes.
-          Press{' '}
-          <ThemedText type="defaultSemiBold">
-            {Platform.select({
-              ios: 'cmd + d',
-              android: 'cmd + m',
-              web: 'F12',
-            })}
-          </ThemedText>{' '}
-          to open developer tools.
+    <ThemedView style={styles.container}>
+      <ThemedView style={styles.header}>
+        <ThemedText type="title" style={styles.title}>
+          Obstacles du Parcours
         </ThemedText>
+        <TouchableOpacity
+          style={styles.addButton}
+          onPress={() => router.push('/modal')}
+        >
+          <IconSymbol name="plus" size={24} color="white" />
+        </TouchableOpacity>
       </ThemedView>
-      <ThemedView style={styles.stepContainer}>
-        <Link href="/modal">
-          <Link.Trigger>
-            <ThemedText type="subtitle">Step 2: Explore</ThemedText>
-          </Link.Trigger>
-          <Link.Preview />
-          <Link.Menu>
-            <Link.MenuAction title="Action" icon="cube" onPress={() => alert('Action pressed')} />
-            <Link.MenuAction
-              title="Share"
-              icon="square.and.arrow.up"
-              onPress={() => alert('Share pressed')}
-            />
-            <Link.Menu title="More" icon="ellipsis">
-              <Link.MenuAction
-                title="Delete"
-                icon="trash"
-                destructive
-                onPress={() => alert('Delete pressed')}
-              />
-            </Link.Menu>
-          </Link.Menu>
-        </Link>
 
-        <ThemedText>
-          {`Tap the Explore tab to learn more about what's included in this starter app.`}
-        </ThemedText>
-      </ThemedView>
-      <ThemedView style={styles.stepContainer}>
-        <ThemedText type="subtitle">Step 3: Get a fresh start</ThemedText>
-        <ThemedText>
-          {`When you're ready, run `}
-          <ThemedText type="defaultSemiBold">npm run reset-project</ThemedText> to get a fresh{' '}
-          <ThemedText type="defaultSemiBold">app</ThemedText> directory. This will move the current{' '}
-          <ThemedText type="defaultSemiBold">app</ThemedText> to{' '}
-          <ThemedText type="defaultSemiBold">app-example</ThemedText>.
-        </ThemedText>
-      </ThemedView>
-    </ParallaxScrollView>
+      {obstacles.length === 0 ? (
+        <ThemedView style={styles.emptyState}>
+          <IconSymbol name="exclamationmark.triangle" size={64} color={Colors[colorScheme ?? 'light'].text} />
+          <ThemedText type="subtitle" style={styles.emptyText}>
+            Aucun obstacle enregistré
+          </ThemedText>
+          <ThemedText style={styles.emptySubtext}>
+            Appuyez sur le bouton + pour ajouter votre premier obstacle
+          </ThemedText>
+        </ThemedView>
+      ) : (
+        <FlatList
+          data={obstacles}
+          renderItem={renderObstacle}
+          keyExtractor={(item) => item.id}
+          style={styles.list}
+          showsVerticalScrollIndicator={false}
+        />
+      )}
+    </ThemedView>
   );
 }
 
 const styles = StyleSheet.create({
-  titleContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
+  container: {
+    flex: 1,
+    padding: 16,
   },
-  stepContainer: {
-    gap: 8,
+  header: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 20,
+    paddingTop: 60,
+  },
+  title: {
+    flex: 1,
+  },
+  addButton: {
+    width: 50,
+    height: 50,
+    borderRadius: 25,
+    justifyContent: 'center',
+    alignItems: 'center',
+    backgroundColor: '#FF6B35', // Couleur orange visible
+    borderWidth: 2,
+    borderColor: '#E55A2B',
+  },
+  list: {
+    flex: 1,
+  },
+  obstacleCard: {
+    padding: 16,
+    marginBottom: 12,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: '#e0e0e0',
+  },
+  obstacleHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
     marginBottom: 8,
   },
-  reactLogo: {
-    height: 178,
-    width: 290,
-    bottom: 0,
-    left: 0,
-    position: 'absolute',
+  obstacleTitle: {
+    flex: 1,
+    fontWeight: 'bold',
+  },
+  deleteButton: {
+    padding: 8,
+  },
+  obstacleDescription: {
+    marginBottom: 8,
+    lineHeight: 20,
+  },
+  coordinates: {
+    fontSize: 12,
+    opacity: 0.7,
+    fontStyle: 'italic',
+  },
+  emptyState: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    paddingHorizontal: 40,
+  },
+  emptyText: {
+    marginTop: 16,
+    marginBottom: 8,
+    textAlign: 'center',
+  },
+  emptySubtext: {
+    textAlign: 'center',
+    opacity: 0.7,
   },
 });

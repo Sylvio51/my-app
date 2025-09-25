@@ -38,6 +38,15 @@
             "backgroundColor": "#000000"
           }
         }
+      ],
+      [
+        "expo-location",
+        {
+          "locationAlwaysAndWhenInUsePermission": "Cette application a besoin d'accéder à votre position pour enregistrer les coordonnées des obstacles.",
+          "locationAlwaysPermission": "Cette application a besoin d'accéder à votre position pour enregistrer les coordonnées des obstacles.",
+          "locationWhenInUsePermission": "Cette application a besoin d'accéder à votre position pour enregistrer les coordonnées des obstacles.",
+          "isAndroidBackgroundLocationEnabled": false
+        }
       ]
     ],
     "experiments": {
